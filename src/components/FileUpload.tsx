@@ -120,7 +120,7 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/*,video/*,.pdf,.csv,.json,.zip,.xlsx"
+          accept="image/*,video/*,.pdf,.csv,.json,.zip,.xlsx,.md,.markdown"
           onChange={(e) => handleFiles(e.target.files)}
           className="hidden"
           id="file-upload"

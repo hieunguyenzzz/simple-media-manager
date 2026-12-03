@@ -130,6 +130,7 @@ case "$EXTENSION_LOWER" in
     json) MIME_TYPE="application/json" ;;
     zip) MIME_TYPE="application/zip" ;;
     xlsx) MIME_TYPE="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ;;
+    md|markdown) MIME_TYPE="text/markdown" ;;
     *)
         osascript -e 'display notification "Unsupported file type: '"$EXTENSION"'" with title "Media Manager" subtitle "Error"'
         exit 1

@@ -26,6 +26,7 @@ const ALLOWED_DOCUMENT_TYPES = [
   "application/x-zip-compressed",
   "application/x-zip",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/markdown",
 ];
 const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
 
@@ -140,10 +141,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const mediaType = getMediaType(file.type);
+    // Browsers report .md as "", text/plain or text/x-markdown depending on OS, so trust the extension
+    const mimeType = /\.(md|markdown)$/i.test(file.name) ? "text/markdown" : file.type;
+    const mediaType = getMediaType(mimeType);
     if (!mediaType) {
       return NextResponse.json(
-        { error: "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, and XLSX files are allowed." },
+        { error: "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, XLSX, and Markdown files are allowed." },
         { status: 400 }
       );
     }
@@ -152,13 +155,13 @@ export async function POST(request: NextRequest) {
     const filename = `${uuidv4()}.${fileExtension}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const url = await uploadFile(buffer, filename, file.type);
+    const url = await uploadFile(buffer, filename, mimeType);
 
     const media = await prisma.media.create({
       data: {
         filename,
         originalName: file.name,
-        mimeType: file.type,
+        mimeType,
         size: file.size,
         url,
         type: mediaType,

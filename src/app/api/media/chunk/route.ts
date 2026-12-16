@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mkdir, writeFile, readdir, rm, stat, statfs } from "fs/promises";
+import { mkdir, writeFile, readFile, readdir, rm, stat, statfs } from "fs/promises";
 import { createReadStream } from "fs";
 import { Readable } from "stream";
 import os from "os";
@@ -166,6 +166,15 @@ export async function POST(request: NextRequest) {
       if (freeBytes < size + DISK_RESERVE_BYTES) {
         console.error(`${tag} not enough disk free=${freeBytes} size=${size}`);
         return NextResponse.json({ error: "Server is low on disk space, please try later" }, { status: 507 });
+      }
+      // Pin the declared file so later chunks can't claim a bigger size than the disk check allowed
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, "meta.json"), JSON.stringify({ name, size, total }));
+    } else {
+      const meta = JSON.parse(await readFile(path.join(dir, "meta.json"), "utf8").catch(() => "{}"));
+      if (meta.name !== name || meta.size !== size || meta.total !== total) {
+        console.error(`${tag} chunk does not match the upload it belongs to`);
+        return badRequest("Chunk does not match this upload");
       }
     }
 

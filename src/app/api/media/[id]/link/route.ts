@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPresignedUrl } from "@/lib/minio";
 import { authenticateRequest } from "@/lib/media-upload";
-import { findOwnedMedia } from "@/lib/media-access";
+import { findOwnedMedia, downloadNameFor } from "@/lib/media-access";
 import { DIRECT_LINK_EXPIRIES } from "@/lib/direct-link-expiries";
 
 // POST - Create a direct link to the file that stops working after expiresIn seconds
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: "Media not found" }, { status: 404 });
     }
 
-    const url = await getPresignedUrl(media.filename, expiresIn);
+    const url = await getPresignedUrl(media.filename, expiresIn, downloadNameFor(media));
     const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
     console.log(`Direct link created media=${id} user=${user.id} expiresAt=${expiresAt}`);
     return NextResponse.json({ url, expiresAt });

@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+// No fallback: a missing secret must fail requests, not sign tokens with a known value
+function jwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is not set");
+  return secret;
+}
 const TOKEN_EXPIRY = "100y"; // Essentially permanent
 
 export interface JWTPayload {
@@ -23,12 +28,13 @@ export async function verifyPassword(
 }
 
 export function generateToken(payload: JWTPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+  return jwt.sign(payload, jwtSecret(), { expiresIn: TOKEN_EXPIRY });
 }
 
 export function verifyToken(token: string): JWTPayload | null {
+  const secret = jwtSecret(); // outside the try: a missing secret is a server error, not a bad token
   try {
-    return jwt.verify(token, JWT_SECRET) as JWTPayload;
+    return jwt.verify(token, secret, { algorithms: ["HS256"] }) as JWTPayload;
   } catch {
     return null;
   }

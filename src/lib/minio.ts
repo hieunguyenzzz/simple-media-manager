@@ -8,8 +8,9 @@ const minioClient = new Minio.Client({
   endPoint: process.env.MINIO_ENDPOINT || "localhost",
   port,
   useSSL,
-  accessKey: process.env.MINIO_ACCESS_KEY || "minioadmin",
-  secretKey: process.env.MINIO_SECRET_KEY || "minioadmin",
+  // No default credentials: missing keys make MinIO reject requests instead of trying minioadmin
+  accessKey: process.env.MINIO_ACCESS_KEY ?? "",
+  secretKey: process.env.MINIO_SECRET_KEY ?? "",
 });
 
 const BUCKET_NAME = process.env.MINIO_BUCKET || "media";

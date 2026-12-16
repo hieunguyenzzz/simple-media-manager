@@ -12,7 +12,7 @@ interface UploadResult {
 interface ChunkResponse {
   error?: string;
   shareLink?: string;
-  media?: { url: string };
+  media?: { id: string };
 }
 
 interface UploadFailure {
@@ -64,7 +64,7 @@ async function uploadInChunks(
   file: File,
   onProgress: (fileBytes: number) => void,
   onFinishing: () => void
-): Promise<{ shareLink: string; media: { url: string } }> {
+): Promise<{ shareLink: string; media: { id: string } }> {
   const uploadId = crypto.randomUUID();
   const total = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
   let result: ChunkResponse = {};
@@ -161,7 +161,7 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
 
       try {
         const data = await uploadInChunks(file, showProgress, () => setStatus(`Finishing ${file.name}…`));
-        uploaded.push({ name: file.name, shareLink: data.shareLink, url: data.media.url });
+        uploaded.push({ name: file.name, shareLink: data.shareLink, url: `/api/media/${data.media.id}/file?download=1` });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Upload failed";
         console.error(`Failed to upload ${file.name}:`, error);

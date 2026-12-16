@@ -112,9 +112,12 @@ export async function saveMedia(params: {
   }
 }
 
-// size is BIGINT (files up to 5GB); JSON can't carry bigint, and file sizes stay far below 2^53
+// size is BIGINT (files up to 5GB); JSON can't carry bigint, and file sizes stay far below 2^53.
+// url (the raw MinIO address) is left out: files are private, clients go through /api/media/[id]/file
 export function toJsonMedia(media: Media) {
-  return { ...media, size: Number(media.size) };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { url, ...rest } = media;
+  return { ...rest, size: Number(media.size) };
 }
 
 export function shareLinkFor(request: NextRequest, mediaId: string): string {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
+import DirectLinkButton from "./DirectLinkButton";
 
 interface Media {
   id: string;
@@ -9,7 +10,6 @@ interface Media {
   originalName: string;
   mimeType: string;
   size: number;
-  url: string;
   type: "IMAGE" | "VIDEO" | "DOCUMENT";
   createdAt: string;
 }
@@ -28,6 +28,8 @@ export default function MediaGallery() {
   const [filter, setFilter] = useState<"all" | "IMAGE" | "VIDEO" | "DOCUMENT">("all");
   const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const fileUrl = (id: string) => `/api/media/${id}/file`;
 
   const fetchMedia = useCallback(async (page = 1) => {
     setLoading(true);
@@ -137,7 +139,7 @@ export default function MediaGallery() {
             >
               {item.type === "IMAGE" ? (
                 <Image
-                  src={item.url}
+                  src={fileUrl(item.id)}
                   alt={item.originalName}
                   fill
                   className="object-cover z-0"
@@ -221,21 +223,22 @@ export default function MediaGallery() {
             <div className="p-4 flex justify-center bg-gray-100 max-h-[60vh] overflow-auto">
               {selectedMedia.type === "IMAGE" ? (
                 <Image
-                  src={selectedMedia.url}
+                  src={fileUrl(selectedMedia.id)}
                   alt={selectedMedia.originalName}
                   width={800}
                   height={600}
                   className="max-w-full h-auto object-contain"
+                  unoptimized
                 />
               ) : selectedMedia.type === "VIDEO" ? (
                 <video
-                  src={selectedMedia.url}
+                  src={fileUrl(selectedMedia.id)}
                   controls
                   className="max-w-full max-h-[50vh]"
                 />
               ) : selectedMedia.mimeType === "application/pdf" ? (
                 <iframe
-                  src={selectedMedia.url}
+                  src={fileUrl(selectedMedia.id)}
                   className="w-full h-[55vh]"
                   title={selectedMedia.originalName}
                 />
@@ -269,8 +272,12 @@ export default function MediaGallery() {
                 >
                   {copied ? "Copied!" : "Share Link"}
                 </button>
+                <DirectLinkButton
+                  mediaId={selectedMedia.id}
+                  className="flex-1 bg-gray-700 text-white py-2 px-3 rounded-md hover:bg-gray-600 disabled:opacity-50"
+                />
                 <a
-                  href={selectedMedia.url}
+                  href={fileUrl(selectedMedia.id)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1 text-center bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700"

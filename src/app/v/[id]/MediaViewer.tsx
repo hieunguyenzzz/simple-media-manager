@@ -1,29 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import DirectLinkButton from "@/components/DirectLinkButton";
 
 interface MediaViewerProps {
-  url: string;
+  id: string;
   originalName: string;
   type: "IMAGE" | "VIDEO" | "DOCUMENT";
   mimeType: string;
   size: number;
 }
 
-export default function MediaViewer({ url, originalName, type, mimeType, size }: MediaViewerProps) {
+export default function MediaViewer({ id, originalName, type, mimeType, size }: MediaViewerProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const copyDirectLink = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      console.error("Copy direct link failed:", error);
-      window.prompt("Copy this link:", url);
-    }
-  };
+  const url = `/api/media/${id}/file`;
 
   const isVideo = type === "VIDEO";
   const isImage = type === "IMAGE";
@@ -84,15 +74,12 @@ export default function MediaViewer({ url, originalName, type, mimeType, size }:
                   View Full Size
                 </button>
               )}
-              <button
-                onClick={copyDirectLink}
-                className="px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-600 transition-colors"
-              >
-                {copied ? "Copied!" : "Copy Direct Link"}
-              </button>
+              <DirectLinkButton
+                mediaId={id}
+                className="px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-600 transition-colors disabled:opacity-50"
+              />
               <a
-                href={url}
-                download={originalName}
+                href={`${url}?download=1`}
                 className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
               >
                 Download

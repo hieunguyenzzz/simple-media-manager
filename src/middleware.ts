@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const publicPaths = ["/login", "/api/auth/login", "/api/auth/register", "/v/"];
+const publicPaths = ["/login", "/api/auth/login", "/api/auth/register"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -28,7 +28,9 @@ export function middleware(request: NextRequest) {
   if (!cookieToken && !hasAuthHeader) {
     // Redirect to login for page requests
     if (!pathname.startsWith("/api")) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      const loginUrl = new URL("/login", request.url);
+      if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
     }
     // Return 401 for API requests
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

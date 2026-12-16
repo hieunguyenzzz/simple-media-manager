@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
-import prisma from "@/lib/prisma";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { findOwnedMedia } from "@/lib/media-access";
 import MediaViewer from "./MediaViewer";
 
 interface PageProps {
@@ -9,17 +10,19 @@ interface PageProps {
 export default async function VideoPage({ params }: PageProps) {
   const { id } = await params;
 
-  const media = await prisma.media.findUnique({
-    where: { id },
-  });
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect(`/login?next=${encodeURIComponent(`/v/${id}`)}`);
+  }
 
+  const media = await findOwnedMedia(user.id, id);
   if (!media) {
     notFound();
   }
 
   return (
     <MediaViewer
-      url={media.url}
+      id={media.id}
       originalName={media.originalName}
       type={media.type}
       mimeType={media.mimeType}

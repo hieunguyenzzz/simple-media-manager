@@ -17,20 +17,8 @@ const BUCKET_NAME = process.env.MINIO_BUCKET || "media";
 export async function ensureBucket(): Promise<void> {
   const exists = await minioClient.bucketExists(BUCKET_NAME);
   if (!exists) {
+    // Private bucket: files are only reachable through short-lived presigned URLs
     await minioClient.makeBucket(BUCKET_NAME);
-    // Set bucket policy to allow public read access
-    const policy = {
-      Version: "2012-10-17",
-      Statement: [
-        {
-          Effect: "Allow",
-          Principal: { AWS: ["*"] },
-          Action: ["s3:GetObject"],
-          Resource: [`arn:aws:s3:::${BUCKET_NAME}/*`],
-        },
-      ],
-    };
-    await minioClient.setBucketPolicy(BUCKET_NAME, JSON.stringify(policy));
   }
 }
 
@@ -73,9 +61,13 @@ export async function deleteFile(filename: string): Promise<void> {
 
 export async function getPresignedUrl(
   filename: string,
-  expiry: number = 60 * 60 * 24 // 24 hours
+  expiry: number = 60 * 60 * 24, // 24 hours
+  downloadAs?: string
 ): Promise<string> {
-  return await minioClient.presignedGetObject(BUCKET_NAME, filename, expiry);
+  const respHeaders = downloadAs
+    ? { "response-content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(downloadAs)}` }
+    : undefined;
+  return await minioClient.presignedGetObject(BUCKET_NAME, filename, expiry, respHeaders);
 }
 
 export { minioClient, BUCKET_NAME };

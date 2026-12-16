@@ -40,7 +40,9 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      // Return to the page that sent us here; same-origin paths only
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     } catch {
       setError("An error occurred. Please try again.");

@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { CHUNK_SIZE } from "@/lib/chunk-size";
 import {
-  MAX_FILE_SIZE,
+  MAX_CHUNKED_FILE_SIZE,
   INVALID_TYPE_ERROR,
   getMediaType,
   resolveMimeType,
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     if (!UUID_RE.test(uploadId)) return badRequest("Invalid upload id");
     tag = `[upload ${uploadId}]`;
     if (!name || !Number.isInteger(size) || size < 0) return badRequest("Invalid file");
-    if (size > MAX_FILE_SIZE) return badRequest("File size exceeds 500MB limit");
+    if (size > MAX_CHUNKED_FILE_SIZE) return badRequest("File size exceeds 5GB limit");
     if (total !== Math.max(1, Math.ceil(size / CHUNK_SIZE)) || !Number.isInteger(index) || index < 0 || index >= total) {
       return badRequest("Invalid chunk index");
     }

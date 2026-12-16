@@ -29,7 +29,8 @@ const ALLOWED_DOCUMENT_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/markdown",
 ];
-export const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
+export const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB, single-request upload (held in memory)
+export const MAX_CHUNKED_FILE_SIZE = 5 * 1024 * 1024 * 1024; // 5GB, chunked upload (streamed from disk)
 export const INVALID_TYPE_ERROR =
   "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, XLSX, and Markdown files are allowed.";
 

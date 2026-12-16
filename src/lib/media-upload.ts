@@ -1,0 +1,111 @@
+import { Readable } from "stream";
+import { NextRequest } from "next/server";
+import { v4 as uuidv4 } from "uuid";
+import prisma from "@/lib/prisma";
+import { uploadFile } from "@/lib/minio";
+import { getCurrentUser, getAuthFromHeader } from "@/lib/auth";
+import { MediaType } from "@/generated/prisma/client";
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+];
+const ALLOWED_VIDEO_TYPES = [
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "video/quicktime",
+];
+const ALLOWED_DOCUMENT_TYPES = [
+  "application/pdf",
+  "text/csv",
+  "application/json",
+  "application/zip",
+  "application/x-zip-compressed",
+  "application/x-zip",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/markdown",
+];
+export const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
+export const INVALID_TYPE_ERROR =
+  "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, XLSX, and Markdown files are allowed.";
+
+export function getMediaType(mimeType: string): MediaType | null {
+  if (ALLOWED_IMAGE_TYPES.includes(mimeType)) {
+    return MediaType.IMAGE;
+  }
+  if (ALLOWED_VIDEO_TYPES.includes(mimeType)) {
+    return MediaType.VIDEO;
+  }
+  if (ALLOWED_DOCUMENT_TYPES.includes(mimeType)) {
+    return MediaType.DOCUMENT;
+  }
+  return null;
+}
+
+// Browsers report .md as "", text/plain or text/x-markdown depending on OS, so trust the extension
+export function resolveMimeType(fileName: string, reportedType: string): string {
+  return /\.(md|markdown)$/i.test(fileName) ? "text/markdown" : reportedType;
+}
+
+export async function authenticateRequest(request: NextRequest) {
+  // First check header-based auth (for API usage)
+  const authHeader = request.headers.get("authorization");
+  if (authHeader) {
+    const payload = await getAuthFromHeader(authHeader);
+    if (payload) {
+      const user = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, email: true, name: true },
+      });
+      if (user) return user;
+    }
+  }
+
+  // Fall back to cookie-based auth
+  try {
+    const user = await getCurrentUser();
+    if (user) {
+      return user;
+    }
+  } catch {
+    // Cookie auth failed, continue
+  }
+
+  return null;
+}
+
+export async function saveMedia(params: {
+  userId: string;
+  originalName: string;
+  mimeType: string;
+  mediaType: MediaType;
+  size: number;
+  data: Buffer | Readable;
+}) {
+  const fileExtension = params.originalName.split(".").pop() || "";
+  const filename = `${uuidv4()}.${fileExtension}`;
+
+  const url = await uploadFile(params.data, params.size, filename, params.mimeType);
+
+  return prisma.media.create({
+    data: {
+      filename,
+      originalName: params.originalName,
+      mimeType: params.mimeType,
+      size: params.size,
+      url,
+      type: params.mediaType,
+      userId: params.userId,
+    },
+  });
+}
+
+export function shareLinkFor(request: NextRequest, mediaId: string): string {
+  const host = request.headers.get("host") || "localhost:3000";
+  const protocol = request.headers.get("x-forwarded-proto") || "http";
+  return `${protocol}://${host}/v/${mediaId}`;
+}

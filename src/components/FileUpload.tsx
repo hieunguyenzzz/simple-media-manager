@@ -30,6 +30,7 @@ class UploadError extends Error {
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
@@ -279,7 +280,7 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
             <p className="text-sm text-gray-500">
               Supports images, videos, PDF, CSV, JSON, ZIP, and XLSX files
             </p>
-            <p className="text-sm text-gray-500">Max file size: 500MB</p>
+            <p className="text-sm text-gray-500">Max file size: 5GB</p>
           </>
         )}
       </div>

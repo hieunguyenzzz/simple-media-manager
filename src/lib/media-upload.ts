@@ -2,9 +2,9 @@ import { Readable } from "stream";
 import { NextRequest } from "next/server";
 import { v4 as uuidv4 } from "uuid";
 import prisma from "@/lib/prisma";
-import { uploadFile } from "@/lib/minio";
+import { uploadFile, deleteFile } from "@/lib/minio";
 import { getCurrentUser, getAuthFromHeader } from "@/lib/auth";
-import { MediaType } from "@/generated/prisma/client";
+import { MediaType, Media } from "@/generated/prisma/client";
 
 const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
@@ -29,7 +29,8 @@ const ALLOWED_DOCUMENT_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/markdown",
 ];
-export const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
+export const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB, single-request upload (held in memory)
+export const MAX_CHUNKED_FILE_SIZE = 5 * 1024 * 1024 * 1024; // 5GB, chunked upload (streamed from disk)
 export const INVALID_TYPE_ERROR =
   "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, XLSX, and Markdown files are allowed.";
 
@@ -91,17 +92,29 @@ export async function saveMedia(params: {
 
   const url = await uploadFile(params.data, params.size, filename, params.mimeType);
 
-  return prisma.media.create({
-    data: {
-      filename,
-      originalName: params.originalName,
-      mimeType: params.mimeType,
-      size: params.size,
-      url,
-      type: params.mediaType,
-      userId: params.userId,
-    },
-  });
+  try {
+    const media = await prisma.media.create({
+      data: {
+        filename,
+        originalName: params.originalName,
+        mimeType: params.mimeType,
+        size: BigInt(params.size),
+        url,
+        type: params.mediaType,
+        userId: params.userId,
+      },
+    });
+    return toJsonMedia(media);
+  } catch (error) {
+    // Don't leave an object in MinIO that no Media row points to
+    await deleteFile(filename).catch((e) => console.error(`delete orphaned ${filename} failed:`, e));
+    throw error;
+  }
+}
+
+// size is BIGINT (files up to 5GB); JSON can't carry bigint, and file sizes stay far below 2^53
+export function toJsonMedia(media: Media) {
+  return { ...media, size: Number(media.size) };
 }
 
 export function shareLinkFor(request: NextRequest, mediaId: string): string {

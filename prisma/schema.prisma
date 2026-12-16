@@ -23,7 +23,7 @@ model Media {
   filename  String
   originalName String
   mimeType  String
-  size      Int
+  size      BigInt
   url       String
   type      MediaType
   userId    String

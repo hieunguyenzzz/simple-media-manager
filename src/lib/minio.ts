@@ -41,9 +41,17 @@ export async function uploadFile(
   mimeType: string
 ): Promise<string> {
   await ensureBucket();
-  await minioClient.putObject(BUCKET_NAME, filename, file, size, {
-    "Content-Type": mimeType,
-  });
+  try {
+    await minioClient.putObject(BUCKET_NAME, filename, file, size, {
+      "Content-Type": mimeType,
+    });
+  } catch (error) {
+    // Drop any parts a failed multipart upload left behind
+    await minioClient
+      .removeIncompleteUpload(BUCKET_NAME, filename)
+      .catch((e) => console.error(`removeIncompleteUpload ${filename} failed:`, e));
+    throw error;
+  }
 
   const protocol = process.env.MINIO_USE_SSL === "true" ? "https" : "http";
   const endpoint = process.env.MINIO_ENDPOINT || "localhost";

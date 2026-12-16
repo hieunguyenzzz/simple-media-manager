@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { CHUNK_SIZE } from "@/lib/chunk-size";
 
 interface UploadResult {
   name: string;
@@ -19,8 +20,6 @@ interface UploadFailure {
   message: string;
 }
 
-// Each chunk finishes well inside Traefik's 60s read timeout, even on slow connections
-const CHUNK_SIZE = 8 * 1024 * 1024;
 const MAX_ATTEMPTS = 3;
 
 class UploadError extends Error {
@@ -51,7 +50,7 @@ function sendChunk(form: FormData, timeoutMs: number, onProgress: (loaded: numbe
         resolve(data ?? {});
       } else {
         const message = data?.error || `Server error (HTTP ${xhr.status})`;
-        reject(new UploadError(message, xhr.status >= 500 || xhr.status === 499));
+        reject(new UploadError(message, xhr.status >= 500));
       }
     };
     xhr.onerror = () => reject(new UploadError("Network error: the connection was lost", true));

@@ -41,8 +41,10 @@ export default function LoginPage() {
       }
 
       // Return to the page that sent us here; same-origin paths only
+      // Check the final path too: "/.//evil.com" is same-origin but normalises to "//evil.com"
       const next = new URL(new URLSearchParams(window.location.search).get("next") || "/", window.location.origin);
-      router.push(next.origin === window.location.origin ? next.pathname + next.search : "/");
+      const target = next.pathname + next.search;
+      router.push(next.origin === window.location.origin && !target.startsWith("//") ? target : "/");
       router.refresh();
     } catch {
       setError("An error occurred. Please try again.");

@@ -8,7 +8,7 @@ const minioClient = new Minio.Client({
   endPoint: process.env.MINIO_ENDPOINT || "localhost",
   port,
   useSSL,
-  // No default credentials: missing keys make MinIO reject requests instead of trying minioadmin
+  // No default credentials: missing keys leave the client anonymous, so presigning fails and the private bucket refuses writes
   accessKey: process.env.MINIO_ACCESS_KEY ?? "",
   secretKey: process.env.MINIO_SECRET_KEY ?? "",
 });

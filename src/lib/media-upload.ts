@@ -66,14 +66,10 @@ export async function authenticateRequest(request: NextRequest) {
     }
   }
 
-  // Fall back to cookie-based auth
-  try {
-    const user = await getCurrentUser();
-    if (user) {
-      return user;
-    }
-  } catch {
-    // Cookie auth failed, continue
+  // Fall back to cookie-based auth; errors (missing JWT_SECRET, DB down) propagate as 500s, not as "not logged in"
+  const user = await getCurrentUser();
+  if (user) {
+    return user;
   }
 
   return null;

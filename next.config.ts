@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Pages can't be framed (clickjacking on Delete); /api is left out because the PDF iframe loads /api/media/[id]/file
+        // Pages can't be framed (clickjacking on Delete); API responses are JSON or redirects, so they don't need it
         source: "/((?!api/).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },

@@ -7,7 +7,7 @@ A simple media manager for images and videos built with Next.js, PostgreSQL, and
 - User authentication (register/login)
 - Upload images and videos
 - Gallery view with filtering
-- Public shareable links for media
+- Private media with expiring direct links
 - REST API with Bearer token authentication
 
 ## Setup
@@ -210,12 +210,12 @@ Response:
 
 ## Sharing Media
 
-Each uploaded media file can be shared via a public URL:
+Files are private to the account that uploaded them. The viewer page opens only for that account when logged in:
 
 ```
 http://localhost:3000/v/{media-id}
 ```
 
-- The `shareLink` is returned in the upload API response
-- In the web UI, click on any media item and use the "Share Link" button to copy the URL
-- Share links are public and don't require authentication
+- The `shareLink` (viewer page) is returned in the upload API response
+- To give someone else the file, use **Direct Link** (viewer page or gallery) and choose how long it stays valid: 1 hour, 24 hours or 7 days. It copies a signed MinIO URL that stops working after that time
+- API: `POST /api/media/{id}/link` with `{"expiresIn": 3600 | 86400 | 604800}` returns `{url, expiresAt}`

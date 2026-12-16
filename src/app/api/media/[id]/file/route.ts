@@ -20,7 +20,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const download = request.nextUrl.searchParams.get("download") === "1";
     const url = await getPresignedUrl(media.filename, VIEW_URL_EXPIRY, download ? media.originalName : undefined);
     const response = NextResponse.redirect(url, 302);
-    response.headers.set("Cache-Control", "private, no-store");
+    // Reuse the same signed URL (and the browser's cached file) for a while; it stays valid for 6 hours
+    response.headers.set("Cache-Control", "private, max-age=300");
     return response;
   } catch (error) {
     console.error("Get media file error:", error);

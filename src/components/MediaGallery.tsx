@@ -10,7 +10,6 @@ interface Media {
   originalName: string;
   mimeType: string;
   size: number;
-  url: string;
   type: "IMAGE" | "VIDEO" | "DOCUMENT";
   createdAt: string;
 }

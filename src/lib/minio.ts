@@ -17,9 +17,10 @@ const BUCKET_NAME = process.env.MINIO_BUCKET || "media";
 export async function ensureBucket(): Promise<void> {
   const exists = await minioClient.bucketExists(BUCKET_NAME);
   if (!exists) {
-    // Private bucket: files are only reachable through short-lived presigned URLs
     await minioClient.makeBucket(BUCKET_NAME);
   }
+  // Private bucket: drop any public-read policy so files are only reachable through presigned URLs
+  await minioClient.setBucketPolicy(BUCKET_NAME, "");
 }
 
 export async function uploadFile(

@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const body = await request.json().catch(() => ({}));
-    const expiresIn = Number(body.expiresIn);
+    const expiresIn = Number(body?.expiresIn);
     if (!DIRECT_LINK_EXPIRIES.some((e) => e.seconds === expiresIn)) {
       return NextResponse.json({ error: "Invalid expiry" }, { status: 400 });
     }

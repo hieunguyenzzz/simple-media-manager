@@ -1,11 +1,107 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { CHUNK_SIZE } from "@/lib/chunk-size";
 
 interface UploadResult {
   name: string;
   shareLink: string;
   url: string;
+}
+
+interface ChunkResponse {
+  error?: string;
+  shareLink?: string;
+  media?: { url: string };
+}
+
+interface UploadFailure {
+  name: string;
+  message: string;
+}
+
+const MAX_ATTEMPTS = 3;
+
+class UploadError extends Error {
+  constructor(message: string, public retryable: boolean) {
+    super(message);
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function sendChunk(form: FormData, timeoutMs: number, onProgress: (loaded: number) => void): Promise<ChunkResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/media/chunk");
+    xhr.timeout = timeoutMs;
+    xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.onload = () => {
+      let data: ChunkResponse | null = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // Non-JSON body (e.g. proxy error page); fall through to the status message
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data ?? {});
+      } else {
+        const message = data?.error || `Server error (HTTP ${xhr.status})`;
+        reject(new UploadError(message, xhr.status >= 500));
+      }
+    };
+    xhr.onerror = () => reject(new UploadError("Network error: the connection was lost", true));
+    xhr.ontimeout = () => reject(new UploadError("The server took too long to respond", true));
+    xhr.send(form);
+  });
+}
+
+async function uploadInChunks(
+  file: File,
+  onProgress: (fileBytes: number) => void,
+  onFinishing: () => void
+): Promise<{ shareLink: string; media: { url: string } }> {
+  const uploadId = crypto.randomUUID();
+  const total = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+  let result: ChunkResponse = {};
+
+  for (let index = 0; index < total; index++) {
+    const start = index * CHUNK_SIZE;
+    const chunk = file.slice(start, start + CHUNK_SIZE);
+    const isLast = index === total - 1;
+
+    for (let attempt = 1; ; attempt++) {
+      const form = new FormData();
+      form.append("uploadId", uploadId);
+      form.append("index", String(index));
+      form.append("total", String(total));
+      form.append("name", file.name);
+      form.append("size", String(file.size));
+      form.append("type", file.type);
+      form.append("chunk", chunk);
+
+      try {
+        // The last chunk also waits for the server to store the whole file
+        result = await sendChunk(form, isLast ? 10 * 60 * 1000 : 2 * 60 * 1000, (loaded) => {
+          const sent = Math.min(loaded, chunk.size);
+          onProgress(start + sent);
+          if (isLast && sent >= chunk.size) onFinishing();
+        });
+        break;
+      } catch (error) {
+        if (!(error instanceof UploadError) || !error.retryable || attempt >= MAX_ATTEMPTS) throw error;
+        await new Promise((r) => setTimeout(r, 1000 * attempt));
+      }
+    }
+  }
+
+  if (!result.shareLink || !result.media) {
+    throw new UploadError("Server returned an unexpected response", false);
+  }
+  return { shareLink: result.shareLink, media: result.media };
 }
 
 interface FileUploadProps {
@@ -15,6 +111,8 @@ interface FileUploadProps {
 export default function FileUpload({ onUploadComplete }: FileUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState("");
+  const [errors, setErrors] = useState<UploadFailure[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [results, setResults] = useState<UploadResult[]>([]);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -40,45 +138,44 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
 
+    const list = Array.from(files);
+    const totalBytes = list.reduce((sum, f) => sum + f.size, 0);
+    let doneBytes = 0;
+    const uploaded: UploadResult[] = [];
+    const failed: UploadFailure[] = [];
+
     setUploading(true);
     setProgress(0);
     setResults([]);
+    setErrors([]);
 
-    const totalFiles = files.length;
-    let completed = 0;
-    const uploaded: UploadResult[] = [];
+    for (const [fileIndex, file] of list.entries()) {
+      const showProgress = (fileBytes: number) => {
+        const sent = doneBytes + fileBytes;
+        setProgress(totalBytes ? (sent / totalBytes) * 100 : 100);
+        setStatus(
+          `${list.length > 1 ? `File ${fileIndex + 1} of ${list.length} · ` : ""}${formatBytes(sent)} / ${formatBytes(totalBytes)}`
+        );
+      };
 
-    for (const file of Array.from(files)) {
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const response = await fetch("/api/media", {
-          method: "POST",
-          body: formData,
-        });
-
-        const data = await response.json();
-        if (response.ok) {
-          uploaded.push({
-            name: file.name,
-            shareLink: data.shareLink,
-            url: data.media.url,
-          });
-        } else {
-          console.error(`Failed to upload ${file.name}:`, data.error);
-        }
+        const data = await uploadInChunks(file, showProgress, () => setStatus(`Finishing ${file.name}…`));
+        uploaded.push({ name: file.name, shareLink: data.shareLink, url: data.media.url });
       } catch (error) {
+        const message = error instanceof Error ? error.message : "Upload failed";
         console.error(`Failed to upload ${file.name}:`, error);
+        failed.push({ name: file.name, message });
       }
 
-      completed++;
-      setProgress((completed / totalFiles) * 100);
+      doneBytes += file.size;
+      showProgress(0);
     }
 
     setUploading(false);
     setProgress(0);
+    setStatus("");
     setResults(uploaded);
+    setErrors(failed);
     onUploadComplete();
 
     if (fileInputRef.current) {
@@ -153,6 +250,7 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
               />
             </div>
             <p className="text-gray-600">Uploading... {Math.round(progress)}%</p>
+            {status && <p className="text-sm text-gray-500">{status}</p>}
           </div>
         ) : (
           <>
@@ -185,6 +283,25 @@ export default function FileUpload({ onUploadComplete }: FileUploadProps) {
           </>
         )}
       </div>
+
+      {errors.length > 0 && (
+        <div className="mt-4 border border-red-200 bg-red-50 rounded-lg divide-y divide-red-100">
+          {errors.map((err, index) => (
+            <div key={index} className="p-3">
+              <p className="text-sm font-medium text-red-700 truncate">Failed: {err.name}</p>
+              <p className="text-xs text-red-600">{err.message}</p>
+            </div>
+          ))}
+          <div className="p-2 text-center">
+            <button
+              onClick={() => setErrors([])}
+              className="text-xs text-red-400 hover:text-red-600"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {results.length > 0 && (
         <div className="mt-4 border rounded-lg divide-y">

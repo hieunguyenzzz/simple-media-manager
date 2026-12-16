@@ -1,74 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { v4 as uuidv4 } from "uuid";
 import prisma from "@/lib/prisma";
-import { uploadFile, deleteFile } from "@/lib/minio";
-import { getCurrentUser, getAuthFromHeader } from "@/lib/auth";
+import { deleteFile } from "@/lib/minio";
 import { MediaType } from "@/generated/prisma/client";
-
-const ALLOWED_IMAGE_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "image/svg+xml",
-];
-const ALLOWED_VIDEO_TYPES = [
-  "video/mp4",
-  "video/webm",
-  "video/ogg",
-  "video/quicktime",
-];
-const ALLOWED_DOCUMENT_TYPES = [
-  "application/pdf",
-  "text/csv",
-  "application/json",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/x-zip",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "text/markdown",
-];
-const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
-
-function getMediaType(mimeType: string): MediaType | null {
-  if (ALLOWED_IMAGE_TYPES.includes(mimeType)) {
-    return MediaType.IMAGE;
-  }
-  if (ALLOWED_VIDEO_TYPES.includes(mimeType)) {
-    return MediaType.VIDEO;
-  }
-  if (ALLOWED_DOCUMENT_TYPES.includes(mimeType)) {
-    return MediaType.DOCUMENT;
-  }
-  return null;
-}
-
-async function authenticateRequest(request: NextRequest) {
-  // First check header-based auth (for API usage)
-  const authHeader = request.headers.get("authorization");
-  if (authHeader) {
-    const payload = await getAuthFromHeader(authHeader);
-    if (payload) {
-      const user = await prisma.user.findUnique({
-        where: { id: payload.userId },
-        select: { id: true, email: true, name: true },
-      });
-      if (user) return user;
-    }
-  }
-
-  // Fall back to cookie-based auth
-  try {
-    const user = await getCurrentUser();
-    if (user) {
-      return user;
-    }
-  } catch {
-    // Cookie auth failed, continue
-  }
-
-  return null;
-}
+import {
+  MAX_FILE_SIZE,
+  INVALID_TYPE_ERROR,
+  getMediaType,
+  resolveMimeType,
+  authenticateRequest,
+  saveMedia,
+  shareLinkFor,
+} from "@/lib/media-upload";
 
 // GET - List all media for the authenticated user
 export async function GET(request: NextRequest) {
@@ -141,37 +83,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Browsers report .md as "", text/plain or text/x-markdown depending on OS, so trust the extension
-    const mimeType = /\.(md|markdown)$/i.test(file.name) ? "text/markdown" : file.type;
+    const mimeType = resolveMimeType(file.name, file.type);
     const mediaType = getMediaType(mimeType);
     if (!mediaType) {
-      return NextResponse.json(
-        { error: "Invalid file type. Only images, videos, PDFs, CSVs, JSON, ZIP, XLSX, and Markdown files are allowed." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: INVALID_TYPE_ERROR }, { status: 400 });
     }
 
-    const fileExtension = file.name.split(".").pop() || "";
-    const filename = `${uuidv4()}.${fileExtension}`;
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const url = await uploadFile(buffer, filename, mimeType);
-
-    const media = await prisma.media.create({
-      data: {
-        filename,
-        originalName: file.name,
-        mimeType,
-        size: file.size,
-        url,
-        type: mediaType,
-        userId: user.id,
-      },
+    const media = await saveMedia({
+      userId: user.id,
+      originalName: file.name,
+      mimeType,
+      mediaType,
+      size: file.size,
+      data: Buffer.from(await file.arrayBuffer()),
     });
-
-    const host = request.headers.get("host") || "localhost:3000";
-    const protocol = request.headers.get("x-forwarded-proto") || "http";
-    const shareLink = `${protocol}://${host}/v/${media.id}`;
+    const shareLink = shareLinkFor(request, media.id);
 
     return NextResponse.json({ media, shareLink, message: "File uploaded successfully" }, { status: 201 });
   } catch (error) {

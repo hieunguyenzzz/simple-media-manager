@@ -1,4 +1,5 @@
 import * as Minio from "minio";
+import { Readable } from "stream";
 
 const useSSL = process.env.MINIO_USE_SSL === "true";
 const port = process.env.MINIO_PORT ? parseInt(process.env.MINIO_PORT) : (useSSL ? 443 : 80);
@@ -34,14 +35,23 @@ export async function ensureBucket(): Promise<void> {
 }
 
 export async function uploadFile(
-  file: Buffer,
+  file: Buffer | Readable,
+  size: number,
   filename: string,
   mimeType: string
 ): Promise<string> {
   await ensureBucket();
-  await minioClient.putObject(BUCKET_NAME, filename, file, file.length, {
-    "Content-Type": mimeType,
-  });
+  try {
+    await minioClient.putObject(BUCKET_NAME, filename, file, size, {
+      "Content-Type": mimeType,
+    });
+  } catch (error) {
+    // Drop any parts a failed multipart upload left behind
+    await minioClient
+      .removeIncompleteUpload(BUCKET_NAME, filename)
+      .catch((e) => console.error(`removeIncompleteUpload ${filename} failed:`, e));
+    throw error;
+  }
 
   const protocol = process.env.MINIO_USE_SSL === "true" ? "https" : "http";
   const endpoint = process.env.MINIO_ENDPOINT || "localhost";

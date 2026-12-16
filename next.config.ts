@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The app shows originals via plain <img>; this turns off the /_next/image optimiser endpoint
+  images: { unoptimized: true },
   experimental: {
     proxyClientMaxBodySize: "500mb",
   },

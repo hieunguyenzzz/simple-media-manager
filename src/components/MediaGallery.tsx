@@ -49,6 +49,8 @@ export default function MediaGallery() {
   }, [filter]);
 
   useEffect(() => {
+    // Loading on mount/filter change is the intent; rule arrived with eslint-config-next 16.5
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchMedia();
   }, [fetchMedia]);
 

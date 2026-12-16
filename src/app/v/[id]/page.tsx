@@ -23,7 +23,7 @@ export default async function VideoPage({ params }: PageProps) {
       originalName={media.originalName}
       type={media.type}
       mimeType={media.mimeType}
-      size={media.size}
+      size={Number(media.size)}
     />
   );
 }

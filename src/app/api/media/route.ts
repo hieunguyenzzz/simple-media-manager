@@ -10,6 +10,7 @@ import {
   authenticateRequest,
   saveMedia,
   shareLinkFor,
+  toJsonMedia,
 } from "@/lib/media-upload";
 
 // GET - List all media for the authenticated user
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     return NextResponse.json({
-      media,
+      media: media.map(toJsonMedia),
       pagination: {
         page,
         limit,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mkdir, writeFile, readdir, rm, stat } from "fs/promises";
+import { mkdir, writeFile, readdir, rm, stat, statfs } from "fs/promises";
 import { createReadStream } from "fs";
 import { Readable } from "stream";
 import os from "os";
@@ -18,7 +18,10 @@ import {
 // Large files are sent in small chunks so no single request outlives Traefik's 60s read timeout.
 // Chunks live on local disk and finish state lives in memory: this assumes a single replica.
 const CHUNK_ROOT = path.join(os.tmpdir(), "media-chunks");
-const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+// A live upload touches its folder every few seconds, so 30 min idle means abandoned
+const STALE_AFTER_MS = 30 * 60 * 1000;
+// Keep this much disk free beyond the upload itself (MinIO shares the host disk)
+const DISK_RESERVE_BYTES = 10 * 1024 * 1024 * 1024;
 const MAX_OPEN_UPLOADS_PER_USER = 5;
 
 type Finished = { media: Awaited<ReturnType<typeof saveMedia>>; shareLink: string };
@@ -149,9 +152,20 @@ export async function POST(request: NextRequest) {
     if (index === 0) {
       console.log(`${tag} start user=${user.id} name=${name} size=${size} chunks=${total}`);
       await removeStaleUploads();
+    }
+
+    const isNewUpload = !(await stat(dir).catch(() => null));
+    if (isNewUpload) {
       if ((await countOpenUploads(user.id)) >= MAX_OPEN_UPLOADS_PER_USER) {
         console.error(`${tag} too many open uploads for user=${user.id}`);
         return NextResponse.json({ error: "Too many uploads in progress, please wait" }, { status: 429 });
+      }
+      await mkdir(CHUNK_ROOT, { recursive: true });
+      const fs = await statfs(CHUNK_ROOT);
+      const freeBytes = fs.bavail * fs.bsize;
+      if (freeBytes < size + DISK_RESERVE_BYTES) {
+        console.error(`${tag} not enough disk free=${freeBytes} size=${size}`);
+        return NextResponse.json({ error: "Server is low on disk space, please try later" }, { status: 507 });
       }
     }
 

@@ -5,7 +5,7 @@ import { downloadNameFor } from "@/lib/media-access";
 
 // Range lets video players seek; the If-* headers let browsers reuse a cached copy
 const REQUEST_HEADERS = ["range", "if-range", "if-none-match", "if-modified-since"];
-const RESPONSE_HEADERS = ["content-length", "content-range", "accept-ranges", "etag", "last-modified"];
+const RESPONSE_HEADERS = ["content-range", "accept-ranges", "etag", "last-modified"];
 
 // GET - Public short link: serve the file itself (no redirect) until the link expires
 export async function GET(request: NextRequest, { params }: { params: Promise<{ code: string }> }) {
@@ -46,10 +46,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       if (value) headers.set(name, value);
     }
 
-    // Next answers HEAD through this handler but never reads the body, so release the MinIO connection
-    if (request.method === "HEAD") await upstream.body?.cancel();
+    // MinIO's 416 body is an XML error naming the bucket and object
+    if (upstream.status === 416) await upstream.body?.cancel();
     console.log(`Direct link opened media=${media.id} status=${upstream.status}`);
-    return new NextResponse(request.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers });
+    return new NextResponse(upstream.status === 416 ? null : upstream.body, { status: upstream.status, headers });
   } catch (error) {
     // The visitor closed the page or skipped ahead in a video
     if (request.signal.aborted) return new NextResponse(null, { status: 499 });

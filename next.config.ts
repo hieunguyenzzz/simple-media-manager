@@ -16,8 +16,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Pages can't be framed (clickjacking on Delete); API responses are JSON or redirects, so they don't need it
-        source: "/((?!api/).*)",
+        // Pages can't be framed (clickjacking on Delete); API responses are JSON or redirects, so they don't need it,
+        // and direct links (/d/) are plain files that people may embed
+        source: "/((?!api/|d/).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

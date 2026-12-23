@@ -30,8 +30,19 @@ model Media {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+  directLinks DirectLink[]
 
   @@index([userId])
+}
+
+model DirectLink {
+  code      String   @id
+  mediaId   String
+  media     Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mediaId])
 }
 
 enum MediaType {

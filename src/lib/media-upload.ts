@@ -116,8 +116,12 @@ export function toJsonMedia(media: Media) {
   return { ...rest, size: Number(media.size) };
 }
 
-export function shareLinkFor(request: NextRequest, mediaId: string): string {
+export function originFor(request: NextRequest): string {
   const host = request.headers.get("host") || "localhost:3000";
   const protocol = request.headers.get("x-forwarded-proto") || "http";
-  return `${protocol}://${host}/v/${mediaId}`;
+  return `${protocol}://${host}`;
+}
+
+export function shareLinkFor(request: NextRequest, mediaId: string): string {
+  return `${originFor(request)}/v/${mediaId}`;
 }

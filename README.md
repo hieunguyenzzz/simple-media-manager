@@ -217,5 +217,5 @@ http://localhost:3000/v/{media-id}
 ```
 
 - The `shareLink` (viewer page) is returned in the upload API response
-- To give someone else the file, use **Direct Link** (viewer page or gallery) and choose how long it stays valid: 1 hour, 24 hours or 7 days. It copies a signed MinIO URL that stops working after that time
+- To give someone else the file, use **Direct Link** (viewer page or gallery) and choose how long it stays valid: 1 hour, 24 hours or 7 days. It copies a short link (`/d/{code}`) that redirects to the file and stops working after that time
 - API: `POST /api/media/{id}/link` with `{"expiresIn": 3600 | 86400 | 604800}` returns `{url, expiresAt}`
